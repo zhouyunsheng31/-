@@ -6,11 +6,13 @@ import {
   Camera,
   CalendarCheck,
   Check,
+  ChevronDown,
   Image as ImageIcon,
   ScanLine,
   X,
 } from "lucide-react";
 import { Cookie, WavyProgress } from "./shapes";
+import { MathText } from "./MathText";
 import {
   ROUND_LABEL,
   api,
@@ -293,23 +295,13 @@ function ScanSheet({
               </div>
             </div>
 
+            <p className="px-2 text-xs text-on-surface-variant">
+              点开任意一题可以核对全文；复习时会展示下面框出的区域。
+            </p>
+
             <ul className="stagger space-y-2">
               {res.questions.map((q, i) => (
-                <li key={q.id} className="rounded-3xl bg-surface-container p-4">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="grid h-7 w-7 place-items-center rounded-full text-xs font-black text-white"
-                      style={{ background: BOX_COLORS[i % 4] }}
-                    >
-                      {i + 1}
-                    </span>
-                    <span className={`chip ${typeTone(q.qtype)}`}>{q.qtype}</span>
-                    <span className="chip bg-surface-highest">{q.subject}</span>
-                  </div>
-                  <p className="mt-2 line-clamp-2 text-sm text-on-surface-variant">
-                    {q.title || "（图片题目）"}
-                  </p>
-                </li>
+                <QuestionRow key={q.id} q={q} i={i} />
               ))}
             </ul>
 
@@ -341,5 +333,53 @@ function ScanSheet({
         )}
       </div>
     </div>
+  );
+}
+
+function QuestionRow({
+  q,
+  i,
+}: {
+  q: UploadResult["questions"][number];
+  i: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const body = q.content || q.title || "（图片题目）";
+  return (
+    <li className="overflow-hidden rounded-3xl bg-surface-container">
+      <button
+        className="flex w-full items-start gap-2 p-4 text-left"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        <span
+          className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black text-white"
+          style={{ background: BOX_COLORS[i % 4] }}
+        >
+          {i + 1}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className={`chip ${typeTone(q.qtype)}`}>{q.qtype}</span>
+            <span className="chip bg-surface-highest">{q.subject}</span>
+          </span>
+          {open ? (
+            <MathText
+              text={body}
+              className="mt-2 block text-sm leading-relaxed text-on-surface-variant"
+            />
+          ) : (
+            <span className="mt-2 line-clamp-2 block text-sm text-on-surface-variant">
+              {body}
+            </span>
+          )}
+        </span>
+        <ChevronDown
+          size={18}
+          className="mt-1 shrink-0 text-on-surface-variant transition-transform"
+          style={{ transform: open ? "rotate(180deg)" : "none" }}
+        />
+      </button>
+    </li>
   );
 }

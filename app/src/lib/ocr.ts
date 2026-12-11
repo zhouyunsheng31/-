@@ -160,6 +160,34 @@ export function parseBlockMarkup(content: string): Block[] {
 
 /* -------------------------------- 分题与分类 -------------------------------- */
 
+/** 标题用：把 LaTeX 压成可读的纯文本（列表里不渲染公式，只要认得出是哪道题） */
+export function plainMath(input: string): string {
+  let t = input;
+  t = t.replace(/\$\$([\s\S]*?)\$\$/g, " $1 ");
+  t = t.replace(/\\\(([\s\S]*?)\\\)/g, " $1 ");
+  t = t.replace(/\\\[([\s\S]*?)\\\]/g, " $1 ");
+  t = t.replace(/\$([^$\n]{1,200})\$/g, " $1 ");
+  t = t
+    .replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "($1)/($2)")
+    .replace(/\\sqrt\s*\{([^{}]*)\}/g, "√($1)")
+    .replace(/\\times/g, "×")
+    .replace(/\\div/g, "÷")
+    .replace(/\\cdot/g, "·")
+    .replace(/\\pi/g, "π")
+    .replace(/\\leq?/g, "≤")
+    .replace(/\\geq?/g, "≥")
+    .replace(/\\neq/g, "≠")
+    .replace(/\\left|\\right/g, "")
+    .replace(/\\[a-zA-Z]+/g, "")
+    .replace(/[{}]/g, "")
+    .replace(/\^\s*\{?([^\s^}]+)\}?/g, "^$1")
+    .replace(/\s+/g, " ")
+    .trim();
+  return t;
+}
+
+
+
 const SKIP_LABELS = new Set([
   "header",
   "footer",
@@ -332,10 +360,7 @@ export function splitQuestions(blocks: Block[]): ParsedQuestion[] {
       idx: out.length,
       subject: classifySubject(content),
       qtype: classifyType(content, d.hint),
-      title: content
-        .replace(QUESTION_START, "")
-        .replace(/\s+/g, " ")
-        .slice(0, 48),
+      title: plainMath(content.replace(QUESTION_START, "")).slice(0, 60),
       content,
       bbox: unionBbox(d.boxes),
     });
