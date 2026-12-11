@@ -146,3 +146,18 @@ npx wrangler deploy
 - `sharp` 加了 `serverExternalPackages: ["sharp"]`，否则打包后原生模块报错。
 - 单张照片最多 8 个框；每框一次 OCR 调用（服务端**串行**执行，避免限流），`maxDuration = 120`。
 - OCR 提示词已改为「只认印刷体、忽略手写笔迹、保留换行、公式用 LaTeX」，因为现在每张图只有一道题，不需要模型再做版面分区。
+
+### 框选 + 裁剪 OCR 线上实测（2026-12-11）
+
+`/api/ocr-debug`（临时，验证后已删除）实测结果：
+
+```json
+{"ms":3873,"image":{"W":300,"H":64},"crop":{"left":0,"top":0,"width":300,"height":44},
+ "cropBytes":160679,"engine":"unlimited-ocr-2",
+ "text":"1. Solve 2x+5=17\nA. x=4 B. x=5 C. x=6"}
+```
+
+结论：
+- **sharp 0.35.6 在 Vercel Node 运行时可用**（原生模块正常加载、extract/resize/jpeg 全部成功）。
+- 按框裁剪后单块 OCR 识别准确，**换行被保留**（选项和题干分属两行），正好是分题需要的样子。
+- 用 SVG 造图自测会拿到空文本 —— 运行镜像里没有 CFF/TrueType 字体，`<text>` 渲染不出来。以后自测请用位图（PNG/JPEG）。
