@@ -33,10 +33,10 @@ export type DayDetail = {
 
 export type UploadResult = {
   photoId: string;
-  engine: string;
-  fallback: boolean;
+  /** 实际跑 OCR 的引擎（可能为空字符串） */
+  engine?: string;
+  /** 部分框识别失败时的原因，不影响其他题入库 */
   warning?: string;
-  blocks: { label: string; bbox: Bbox }[];
   questions: {
     id: string;
     idx: number;

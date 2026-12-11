@@ -111,11 +111,11 @@ async function runChatOcr(
             {
               type: "text",
               text: [
-                "OCR：将图片中的文字识别为 Markdown，并按版面分区输出。",
+                "OCR：把这张图里的**印刷**文字识别成 Markdown，原样输出，不要总结、不要补全、不要解题。",
                 "公式一律用 LaTeX：行内用 $...$，独立成行用 $$...$$（上下标、分数、根号、三角函数、向量、矩阵都要转成 LaTeX，不要写成纯文本）。",
-                "每个版面块一行，格式：<BLOCK>label[x1,y1,x2,y2]<FORK>内容。",
-                "label 取 text/title/equation/image/table/list 之一；坐标是 [0,1000] 归一化后的左上右下。",
-                "同一个版面块里如果有多道题，题与题之间保留换行，不要合并成一行。",
+                "行内换行照原图保留，不要合并成一行；选项 A./B./C./D. 各自单独一行。",
+                "**忽略手写笔迹**：学生手写的答案、草稿、打勾、圈画、涂改一律不要输出。只认印刷体。",
+                "如果整张图只有手写内容，就直接输出一个空行，不要编造。",
                 "不要输出解释，不要用 ``` 代码块包裹。",
               ].join("\n"),
             },
@@ -158,9 +158,12 @@ export function parseBlockMarkup(content: string): Block[] {
   return blocks;
 }
 
-/* -------------------------------- 分题与分类 -------------------------------- */
+/* -------------------------------- 分类与裁剪 -------------------------------- */
 
-/** 标题用：把 LaTeX 压成可读的纯文本（列表里不渲染公式，只要认得出是哪道题） */
+const QUESTION_START =
+  /^\s*(?:第\s*\d{1,3}\s*题|【?例\s*\d{1,3}】?|\d{1,3}\s*[\.．、](?!\d)|\d{1,3}\s*[\)）])\s*/;
+
+/** 列表标题用：把 LaTeX 压成可读纯文本（列表里不渲染公式，只要认得出是哪道题） */
 export function plainMath(input: string): string {
   let t = input;
   t = t.replace(/\$\$([\s\S]*?)\$\$/g, " $1 ");
@@ -186,41 +189,19 @@ export function plainMath(input: string): string {
   return t;
 }
 
-
-
-const SKIP_LABELS = new Set([
-  "header",
-  "footer",
-  "page_number",
-  "number",
-  "footnote",
-  "aside_text",
-  "header_image",
-  "footer_image",
-  "seal",
-]);
-
-const QUESTION_START =
-  /^\s*(?:第\s*\d{1,3}\s*题|【?例\s*\d{1,3}】?|\d{1,3}\s*[\.．、](?!\d)|\d{1,3}\s*[\)）])\s*/;
-const SECTION_HEAD =
-  /^\s*[一二三四五六七八九十]{1,3}\s*[、．.]\s*(选择|填空|解答|判断|计算|综合|阅读|作文|实验|简答|应用|证明|单项|完形|听力|默写|名词|词)/;
-
-function sectionHint(line: string): string | null {
-  if (/选择|单项/.test(line)) return "选择题";
-  if (/填空|默写/.test(line)) return "填空题";
-  if (/判断/.test(line)) return "判断题";
-  if (/解答|计算|应用|证明|简答|综合|实验|阅读|作文/.test(line)) return "解答题";
-  return null;
+/** 题干 → 卡片标题（去编号、压 LaTeX、截断） */
+export function makeTitle(content: string): string {
+  return plainMath(content.replace(QUESTION_START, "")).replace(/\s+/g, " ").slice(0, 60);
 }
 
-export function classifyType(text: string, hint?: string | null): string {
+export function classifyType(text: string): string {
   const t = text;
-  if (/(^|\n|\s)[A-D][\.．、:：\)）]\s*\S/.test(t) && /[B][\.．、:：\)）]/.test(t))
+  // 多行里出现 A./B./C./D. 选项
+  if (/(^|\n)\s*[A-D]\s*[\.．、:：\)）]\s*\S/.test(t) && /(^|\n)\s*B\s*[\.．、:：\)）]/.test(t))
     return "选择题";
   if (/(^|\s)\(?[①②③]\)?/.test(t) && /填|____|＿|_{3,}/.test(t)) return "填空题";
   if (/_{2,}|＿{2,}|\\underline|（\s{2,}）|\(\s{2,}\)|填空/.test(t)) return "填空题";
   if (/判断|对错|正确的(打|画)|[√×✓✗]|\(\s*[√×]\s*\)/.test(t)) return "判断题";
-  if (hint) return hint;
   if (/解[:：]|证明|求证|计算|求[:：]?\S|试求|写出|说明理由|分析|简述|为什么/.test(t))
     return "解答题";
   return "解答题";
@@ -233,7 +214,7 @@ const SUBJECTS: [string, RegExp][] = [
   ],
   [
     "化学",
-    /化学|化学方程式|溶液|反应物|生成物|离子|元素|原子|分子|硫酸|盐酸|硝酸|碱性|酸性|氢氧化|氧化|还原|mol|H_?2O|CO_?2|NaOH|HCl|沉淀|催化/,
+    /化学|方程式|溶液|反应物|生成物|离子|元素|原子|分子|硫酸|盐酸|硝酸|碱性|酸性|氢氧化|氧化|还原|mol|H_?2O|CO_?2|NaOH|HCl|沉淀|催化/,
   ],
   [
     "生物",
@@ -269,104 +250,86 @@ export function classifySubject(text: string): string {
   return best;
 }
 
-function unionBbox(list: Bbox[]): Bbox | null {
-  if (!list.length) return null;
-  return [
-    Math.min(...list.map((b) => b[0])),
-    Math.min(...list.map((b) => b[1])),
-    Math.max(...list.map((b) => b[2])),
-    Math.max(...list.map((b) => b[3])),
+/**
+ * 把用户手指框出的区域换算成归一化 [0,1000] 坐标。
+ * 宽高不足原图 1% 的按 1% 处理，避免整页缩略图被拉伸。
+ */
+export function normalizeBox(
+  box: [number, number, number, number],
+  imgW: number,
+  imgH: number,
+): Bbox {
+  const [x1, y1, x2, y2] = [
+    Math.min(box[0], box[2]),
+    Math.min(box[1], box[3]),
+    Math.max(box[0], box[2]),
+    Math.max(box[1], box[3]),
   ];
+  const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+  const l = clamp01(x1 / imgW);
+  const t = clamp01(y1 / imgH);
+  const r = Math.max(l + 0.01, clamp01(x2 / imgW));
+  const b = Math.max(t + 0.01, clamp01(y2 / imgH));
+  return [clamp(l * 1000), clamp(t * 1000), clamp(r * 1000), clamp(b * 1000)];
 }
 
-type Draft = { texts: string[]; boxes: Bbox[]; hint: string | null };
-
-export function splitQuestions(blocks: Block[]): ParsedQuestion[] {
-  const drafts: Draft[] = [];
-  let current: Draft | null = null;
-  let hint: string | null = null;
-
-  let pendingImg: Bbox[] = [];
-  for (let bi = 0; bi < blocks.length; bi++) {
-    const b = blocks[bi];
-    if (SKIP_LABELS.has(b.label)) continue;
-    const isImage = /image|figure|chart|table/i.test(b.label);
-    const text = b.text.trim();
-    if (!text && !isImage) continue;
-
-    // 配图在题干之前时（"如图…"），把图归给后面的那道题
-    if (isImage) {
-      const next = blocks.slice(bi + 1).find((x) => !SKIP_LABELS.has(x.label) && x.text.trim());
-      if (
-        next &&
-        QUESTION_START.test(next.text) &&
-        /如图|下图|图中|图所示|右图|左图|如下图/.test(next.text)
-      ) {
-        pendingImg.push(b.bbox);
-        continue;
-      }
-    }
-
-    // 一个版面块里可能有多道题：按行拆，并按字数比例估算纵向区域
-    const lines = text ? text.split(/\n+/) : [""];
-    const totalLen = Math.max(1, lines.reduce((s, l) => s + l.length + 1, 0));
-    let consumed = 0;
-    const h = b.bbox[3] - b.bbox[1];
-    for (const line of lines) {
-      const y1 = b.bbox[1] + (h * consumed) / totalLen;
-      consumed += line.length + 1;
-      const y2 = b.bbox[1] + (h * consumed) / totalLen;
-      const box: Bbox = [b.bbox[0], Math.round(y1), b.bbox[2], Math.round(y2)];
-
-      const clean = line.replace(/^#+\s*/, "");
-      if (SECTION_HEAD.test(clean)) {
-        hint = sectionHint(clean) ?? hint;
-        current = null;
-        continue;
-      }
-      if (QUESTION_START.test(clean) && !isImage) {
-        current = { texts: [clean], boxes: [...pendingImg, box], hint };
-        pendingImg = [];
-        drafts.push(current);
-      } else if (current) {
-        if (clean) current.texts.push(clean);
-        current.boxes.push(box);
-      } else if (!drafts.length && clean && !/title|doc_title/.test(b.label)) {
-        // 第一题编号之前的内容，暂存为"无编号"草稿，若最后没有任何编号题则作为整题
-        current = { texts: [clean], boxes: [box], hint };
-        drafts.push(current);
-      }
-    }
-  }
-
-  // 如果只有一个"无编号"草稿，保持；多个草稿但第一个无编号 → 合并 preamble 丢弃
-  const numbered = drafts.filter((d) => QUESTION_START.test(d.texts[0]));
-  const usable = numbered.length ? numbered : drafts;
-  // 没有任何编号时，把全部内容合并为一道题，避免碎片
-  if (!numbered.length && usable.length > 1) {
-    const merged: Draft = {
-      texts: usable.flatMap((d) => d.texts),
-      boxes: usable.flatMap((d) => d.boxes),
-      hint: usable[0].hint,
-    };
-    usable.length = 0;
-    usable.push(merged);
-  }
+/** 一组框选区域切出的题目文本 → 结构化题目（不再做智能分题） */
+export function buildQuestions(
+  crops: { text: string; bbox: Bbox | null }[],
+): ParsedQuestion[] {
   const out: ParsedQuestion[] = [];
-  for (const d of usable) {
-    const content = d.texts.join("\n").trim();
-    if (content.length < 3) continue;
+  for (const c of crops) {
+    const content = c.text.trim();
+    if (!content) continue;
     out.push({
       idx: out.length,
       subject: classifySubject(content),
-      qtype: classifyType(content, d.hint),
-      title: plainMath(content.replace(QUESTION_START, "")).slice(0, 60),
+      qtype: classifyType(content),
+      title: makeTitle(content) || content.slice(0, 24),
       content,
-      bbox: unionBbox(d.boxes),
+      bbox: c.bbox,
     });
   }
-  if (out.length > 30) out.length = 30;
   return out;
+}
+
+/**
+ * 识别一张图（通常是用户框选出来的一道题）的纯文字，不做任何版面/分题判断。
+ * 返回 markdown/LaTeX 文本；引擎失败时抛错。
+ */
+export async function recognizeText(
+  base64: string,
+  mime: string,
+): Promise<{ text: string; engine: string; warning?: string }> {
+  const key = process.env.QIANFAN_API_KEY;
+  if (!key) throw new Error("服务端未配置 QIANFAN_API_KEY");
+  const paddleModel = process.env.QIANFAN_PADDLEOCR_MODEL || "PaddleOCR-VL-1.5";
+  const fallbackModel =
+    process.env.QIANFAN_FALLBACK_OCR_MODEL || "unlimited-ocr-2";
+  const strategy = (process.env.QIANFAN_OCR_ENGINE || "auto").toLowerCase();
+
+  let warning: string | undefined;
+
+  if (strategy !== "chat" && Date.now() > paddleDisabledUntil) {
+    try {
+      const blocks = await runPaddleOcr(base64, key, paddleModel);
+      const text = blocks
+        .map((b) => b.text.trim())
+        .filter(Boolean)
+        .join("\n");
+      if (text) return { text, engine: paddleModel };
+    } catch (e) {
+      warning = e instanceof Error ? e.message : String(e);
+      if (strategy === "paddle") throw e;
+    }
+  }
+
+  const blocks = await runChatOcr(base64, mime, key, fallbackModel);
+  const text = blocks
+    .map((b) => b.text.trim())
+    .filter(Boolean)
+    .join("\n");
+  return { text, engine: fallbackModel, warning: strategy === "chat" ? undefined : warning };
 }
 
 /* --------------------------------- 总入口 --------------------------------- */
@@ -431,5 +394,12 @@ export async function recognizeQuestions(
       };
     }
   }
-  return { engine, blocks, questions: splitQuestions(blocks), warning };
+  return {
+    engine,
+    blocks,
+    questions: buildQuestions(
+      blocks.map((b) => ({ text: b.text, bbox: b.bbox })),
+    ),
+    warning,
+  };
 }

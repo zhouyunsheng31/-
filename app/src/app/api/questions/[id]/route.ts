@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { questions } from "@/db/schema";
 import { getSessionUser } from "@/lib/auth";
+import { makeTitle } from "@/lib/ocr";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const set: Partial<{ content: string; title: string; subject: string; qtype: string }> = {};
   if (typeof body.content === "string") {
     set.content = body.content.slice(0, 6000);
-    set.title = body.content.replace(/\s+/g, " ").slice(0, 48);
+    set.title = makeTitle(body.content) || body.content.slice(0, 24);
   }
   if (typeof body.subject === "string") set.subject = body.subject.slice(0, 8);
   if (typeof body.qtype === "string") set.qtype = body.qtype.slice(0, 8);
