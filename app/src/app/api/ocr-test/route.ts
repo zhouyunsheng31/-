@@ -10,8 +10,10 @@ export const maxDuration = 120;
  */
 export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
-  const b64 = sp.get("b64");
-  if (!b64) return NextResponse.json({ error: "b64 required" }, { status: 400 });
+  const raw = sp.get("b64");
+  if (!raw) return NextResponse.json({ error: "b64 required" }, { status: 400 });
+  // 支持 base64url（- _ 代替 + /），避免 + 在 URL 里被当成空格而损坏图片
+  const b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
 
   const started = Date.now();
   try {
