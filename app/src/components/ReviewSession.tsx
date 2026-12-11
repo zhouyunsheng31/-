@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, ChevronDown, Frown, Meh, PartyPopper, Smile, X } from "lucide-react";
 import { Cookie, WavyProgress } from "./shapes";
+import { MathText } from "./MathText";
 import { QuestionImage } from "./QuestionImage";
 import {
   ROUND_LABEL,
@@ -109,7 +110,7 @@ export function ReviewSession({
                   photoH={cur.photoH}
                 />
               ) : (
-                <p className="whitespace-pre-wrap p-5 text-slate-900">{cur.content}</p>
+                <MathText text={cur.content} className="block p-5 text-slate-900" />
               )}
             </div>
 
@@ -126,9 +127,10 @@ export function ReviewSession({
                   />
                 </button>
                 {showText && (
-                  <p className="whitespace-pre-wrap px-5 pb-4 text-sm leading-relaxed text-on-surface-variant">
-                    {cur.content}
-                  </p>
+                  <MathText
+                    text={cur.content}
+                    className="block px-5 pb-4 text-sm leading-relaxed text-on-surface-variant"
+                  />
                 )}
               </div>
             )}

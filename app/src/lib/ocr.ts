@@ -110,7 +110,14 @@ async function runChatOcr(
           content: [
             {
               type: "text",
-              text: "OCR: 将图片中的文字识别为Markdown，并按版面分区输出。",
+              text: [
+                "OCR：将图片中的文字识别为 Markdown，并按版面分区输出。",
+                "公式一律用 LaTeX：行内用 $...$，独立成行用 $$...$$（上下标、分数、根号、三角函数、向量、矩阵都要转成 LaTeX，不要写成纯文本）。",
+                "每个版面块一行，格式：<BLOCK>label[x1,y1,x2,y2]<FORK>内容。",
+                "label 取 text/title/equation/image/table/list 之一；坐标是 [0,1000] 归一化后的左上右下。",
+                "同一个版面块里如果有多道题，题与题之间保留换行，不要合并成一行。",
+                "不要输出解释，不要用 ``` 代码块包裹。",
+              ].join("\n"),
             },
             {
               type: "image_url",
