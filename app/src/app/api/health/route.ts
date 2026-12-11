@@ -1,30 +1,39 @@
 import { NextResponse } from "next/server";
-import { sql } from "drizzle-orm";
-import { db } from "@/db";
 
 export const dynamic = "force-dynamic";
 
-/** 健康检查：返回 200，db:false 时附带错误原因，便于线上排查 */
+/**
+ * 健康检查：始终返回 200 的 JSON，便于线上排查。
+ * 数据库连接在请求内部动态加载，避免模块加载阶段抛错导致 500。
+ */
 export async function GET() {
-  try {
-    await db.execute(sql`select 1`);
-    return NextResponse.json({ ok: true, db: true });
-  } catch (e) {
-    return NextResponse.json(
-      {
-        ok: false,
-        db: false,
-        error: e instanceof Error ? e.message : String(e),
-        hasUrl: Boolean(process.env.DATABASE_URL),
-        host: (() => {
-          try {
-            return new URL(process.env.DATABASE_URL ?? "").host;
-          } catch {
-            return null;
-          }
-        })(),
-      },
-      { status: 200 },
-    );
+  const url = process.env.DATABASE_URL;
+  const info: Record<string, unknown> = {
+    ok: false,
+    hasUrl: Boolean(url),
+    host: null,
+    db: false,
+    error: null,
+  };
+  if (url) {
+    try {
+      info.host = new URL(url).host;
+    } catch {
+      info.host = "invalid";
+    }
   }
+  if (!url) {
+    info.error = "DATABASE_URL 未配置";
+    return NextResponse.json(info);
+  }
+  try {
+    const { db } = await import("@/db");
+    const { sql } = await import("drizzle-orm");
+    await db.execute(sql`select 1`);
+    info.db = true;
+    info.ok = true;
+  } catch (e) {
+    info.error = e instanceof Error ? e.message : String(e);
+  }
+  return NextResponse.json(info);
 }
