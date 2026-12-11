@@ -1,6 +1,5 @@
-name: Build & Deploy to Cloudflare Workers
+name: Build & Deploy (Vercel / Cloudflare)
 
-# 触发方式：push 到 main，或在 Actions 页面手动 Run workflow
 on:
   push:
     branches: [main]
@@ -11,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -39,14 +38,15 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/app_db' }}
 
       - name: OpenNext (Cloudflare) build
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
         run: npx opennextjs-cloudflare build
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/app_db' }}
 
-      # 建表 / 同步 schema（幂等）。没有 DATABASE_URL 时跳过。
+      # 建表 / 同步 schema（幂等）
       - name: Apply database schema
         if: ${{ secrets.DATABASE_URL != '' }}
-        run: npx drizzle-kit push --dialect=postgresql --schema=./src/db/schema.ts --url="$DATABASE_URL" --force
+        run: npx drizzle-kit push --force
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 

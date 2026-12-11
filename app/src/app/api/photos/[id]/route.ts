@@ -22,7 +22,8 @@ export async function GET(_req: Request, { params }: Ctx) {
   return new Response(Buffer.from(p.data, "base64"), {
     headers: {
       "Content-Type": p.mime,
-      "Cache-Control": "private, max-age=86400",
+      // 照片按 id 不可变，浏览器可长期缓存，避免每次复习都回源拉 base64 大图
+      "Cache-Control": "private, max-age=31536000, immutable",
     },
   });
 }

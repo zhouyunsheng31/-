@@ -1,49 +1,56 @@
-# 部署说明（Cloudflare Workers + OpenNext）
+# 部署说明
 
-应用源码已解压到仓库的 `app/` 目录，可直接 `cd app && npm install` 开发；
-同一份源码也打包在 `material-3-question-review-app.zip` 里。
+应用源码在仓库的 `app/` 目录（同一份代码也打包在 `material-3-question-review-app.zip`）。
 
-## 已准备好的内容
+## 当前线上地址
 
-- `app/`：完整源码（Next.js 16 App Router + Drizzle ORM + Tailwind v4）
-- `app/package-lock.json`：锁定依赖版本（构建已验证通过）
-- `.github/workflows/deploy.yml`：CI 构建 + 一键部署到 Cloudflare Workers
-- 构建产物验证：`next build`、`opennextjs-cloudflare build` 均在本机跑通（生成 `.open-next/worker.js`）
+| 位置 | 地址 | 说明 |
+| --- | --- | --- |
+| Vercel（已部署，生产环境） | https://baitizhan.vercel.app | Next.js 原生，`rootDirectory=app` |
+| 数据库 | Supabase `baitizhan-db`（ap-southeast-1） | 表结构已建好：`users / sessions / photos / questions / reviews` |
+| 项目 | https://vercel.com/shadow-b686/baitizhan | 团队 `shadow`，项目 ID `prj_eLx5qUgA1p74vpYhgte0q0jIq01I` |
 
-## 你需要提供的两样东西
+自检：访问 `https://baitizhan.vercel.app/api/health`，返回 `{"ok":true}` 表示数据库连通。
 
-1. **公网可达的 PostgreSQL 连接串**（`DATABASE_URL`）。
-   Workers 跑在边缘网络，连不到 `127.0.0.1`；请用 Neon / Supabase 等，
-   例如 `postgresql://user:pass@xxx.neon.tech/db?sslmode=require`。
-2. **重新生成的百度千帆 API Key**（`QIANFAN_API_KEY`，`bce-v3/ALTAK-...`）。
-   旧 key 已在仓库历史中出现过，务必吊销后换新。
+## 环境变量
 
-## 在 GitHub Actions 里部署（推荐）
+Vercel 项目里已配好 `DATABASE_URL`（Supabase 连接池地址）。还差这一项：
 
-在仓库 Settings → Secrets and variables → Actions 添加：
-
-| Secret | 说明 |
+| 变量 | 说明 |
 | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API Token（权限：Workers Scripts: Edit、Account Settings: Read） |
-| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账户 ID |
-| `DATABASE_URL` | 公网 PostgreSQL 连接串 |
-| `QIANFAN_API_KEY` | 百度千帆 Key |
+| `QIANFAN_API_KEY` | 百度千帆 API Key（`bce-v3/ALTAK-...`）。**旧 key 已在仓库历史中出现过，请先吊销再换新。** |
 | `QIANFAN_PADDLEOCR_MODEL` | 可选，默认 `PaddleOCR-VL-1.5` |
 | `QIANFAN_FALLBACK_OCR_MODEL` | 可选，默认 `unlimited-ocr-2` |
 
-然后 Actions → "Build & Deploy to Cloudflare Workers" → Run workflow。
-CI 会依次执行：`npm ci` → `tsc --noEmit` → `next build` → `opennextjs-cloudflare build`
-→ `drizzle-kit push`（建表）→ `wrangler deploy`（并把上面几个值注入 Worker secret）。
+在 Vercel → 项目 Settings → Environment Variables 添加后，Redeploy 即生效。
+没有 `QIANFAN_API_KEY` 时上传照片仍会保存，只是识别不出题目（整页作为一道题入库）。
 
-## 本地手动部署
+## 表结构
+
+已通过 Supabase migration `init_baitizhan_schema` 建好。重新建表：
 
 ```bash
 cd app
-npm install
-export DATABASE_URL='postgresql://...'
-npx drizzle-kit push --dialect=postgresql --schema=./src/db/schema.ts --url="$DATABASE_URL"
-npx opennextjs-cloudflare build
+DATABASE_URL='postgresql://...' npx drizzle-kit push
+```
 
+（`drizzle.config.ts` 只读环境变量，仓库里不再有任何连接串或口令。）
+
+## 部署方式
+
+### Vercel（当前使用）
+
+项目已连接 GitHub 仓库 `zhouyunsheng31/-` 的 `main` 分支、根目录设为 `app`，
+所以合并到 `main` 后 Vercel 会自动重新构建；也可以在 Vercel 面板手动 Redeploy。
+
+### Cloudflare Workers（可选）
+
+`wrangler.jsonc` + `opennextjs-cloudflare` 已就绪，`.github/workflows/deploy.yml` 里也留了对应步骤：
+
+```bash
+cd app
+export DATABASE_URL='postgresql://...'
+npx opennextjs-cloudflare build
 export CLOUDFLARE_API_TOKEN='...'
 export CLOUDFLARE_ACCOUNT_ID='...'
 npx wrangler secret put DATABASE_URL
@@ -51,5 +58,4 @@ npx wrangler secret put QIANFAN_API_KEY
 npx wrangler deploy
 ```
 
-部署完成后访问 `https://baitizhan.<你的子域>.workers.dev`，`/api/health` 返回
-`{"ok":true}` 表示数据库连通正常。
+注意：Workers 只能连公网数据库（Supabase 连接池 + `?sslmode=require` 即可）。
