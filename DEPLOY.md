@@ -19,6 +19,7 @@ Vercel 项目里已配好 `DATABASE_URL`（Supabase 连接池地址）。已配�
 
 | 变量 | 说明 |
 | --- | --- |
+| `QIANFAN_OCR_ENGINE` | `auto`（默认）/ `chat` / `paddle`。线上设为 **`chat`**：直接走 unlimited-ocr-2 |
 | `QIANFAN_API_KEY` | 已按你的要求配置为原有 key（Vercel 加密环境变量，仓库中不含明文）。**该 key 曾出现在对话与提交历史中，仍建议在控制台轮换。** |
 | `QIANFAN_PADDLEOCR_MODEL` | 可选，默认 `PaddleOCR-VL-1.5` |
 | `QIANFAN_FALLBACK_OCR_MODEL` | 可选，默认 `unlimited-ocr-2` |
@@ -92,3 +93,25 @@ npx wrangler deploy
    `aws-0-…` 会返回 `tenant/user ... not found`。`DATABASE_URL` 用的是 `aws-1`。
 3. **构建期需要 `DATABASE_URL`**：`src/db/index.ts` 在模块加载时校验环境变量，
    `next build` 收集路由信息时也会执行，所以构建环境必须提供（CI 里给了占位值）。
+
+## OCR 引擎实测（2026-12-11）
+
+用一张 300×80 的真实题目图片（含两道题 + 选择题选项）跑完整链路，结果：
+
+```json
+{"engine":"unlimited-ocr-2","warning":"PaddleOCR 401: invalid_model",
+ "blockCount":3,
+ "blocks":[{"label":"text","text":"1. Solve 2x+5=17","bbox":[18,82,511,252]},
+           {"label":"text","text":"A. x=4 B. x=5 C. x=6","bbox":[62,348,615,521]},
+           {"label":"text","text":"2. What is 7 times 8?","bbox":[17,642,600,833]}],
+ "questionCount":2,
+ "questions":[{"subject":"数学","qtype":"选择题","title":"Solve 2x+5=17 A. x=4 B. x=5 C. x=6"},
+              {"subject":"综合","qtype":"解答题","title":"What is 7 times 8?"}]}
+```
+
+结论：
+- **PaddleOCR-VL-1.5 对这个账号返回 401 `invalid_model`**（未开通，非 key 无效 —— 同一 key 调 `/v2/models` 是 200）。
+- **unlimited-ocr-2 兜底完全可用**：识别出 3 个文字块、切成 2 道题，还返回了 normalized bbox，
+  所以复习卡片上的"裁剪题目截图"功能也正常。
+- 因此线上 `QIANFAN_OCR_ENGINE=chat`：直接调 unlimited-ocr-2，省掉每次上传先失败一次的往返。
+  若以后开通了 PaddleOCR-VL，把该变量改成 `auto`（自动降级）或 `paddle`（强制）即可，代码无需改动。
