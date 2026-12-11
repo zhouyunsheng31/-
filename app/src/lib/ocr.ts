@@ -339,6 +339,15 @@ export function splitQuestions(blocks: Block[]): ParsedQuestion[] {
 
 /* --------------------------------- 总入口 --------------------------------- */
 
+/**
+ * OCR 引擎策略（可用 QIANFAN_OCR_ENGINE 覆盖）：
+ *   auto   默认。先试 PaddleOCR-VL（能给出真实版面 block），不可用则自动降级到 unlimited-ocr-2。
+ *   chat   跳过 PaddleOCR，直接使用 unlimited-ocr-2。
+ *   paddle 只用 PaddleOCR-VL，失败即报错。
+ *
+ * 目前账号未开通 PaddleOCR-VL（返回 401 invalid_model），线上用 chat 模式避免每次
+ * 上传都先失败一次再降级。
+ */
 export async function recognizeQuestions(
   base64: string,
   mime: string,
@@ -355,23 +364,32 @@ export async function recognizeQuestions(
   const paddleModel = process.env.QIANFAN_PADDLEOCR_MODEL || "PaddleOCR-VL-1.5";
   const fallbackModel =
     process.env.QIANFAN_FALLBACK_OCR_MODEL || "unlimited-ocr-2";
+  const strategy = (process.env.QIANFAN_OCR_ENGINE || "auto").toLowerCase();
 
   let blocks: Block[] = [];
   let engine = "";
   let warning: string | undefined;
 
-  if (Date.now() > paddleDisabledUntil) {
+  const usePaddle =
+    strategy !== "chat" && Date.now() > paddleDisabledUntil;
+
+  if (usePaddle) {
     try {
       blocks = await runPaddleOcr(base64, key, paddleModel);
       engine = paddleModel;
     } catch (e) {
       warning = e instanceof Error ? e.message : String(e);
+      if (strategy === "paddle") {
+        return { engine: "error", blocks: [], questions: [], warning };
+      }
     }
   }
+
   if (!blocks.length) {
     try {
       blocks = await runChatOcr(base64, mime, key, fallbackModel);
       engine = fallbackModel;
+      if (strategy === "chat") warning = undefined;
     } catch (e) {
       return {
         engine: "error",
