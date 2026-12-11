@@ -21,26 +21,42 @@ function maskKey(key: string | undefined) {
   return `${head}…(${key.length} chars)`;
 }
 
-/** 用千帆模型列表接口验证 key 是否有效（不消耗生成额度） */
+type ModelRow = { id?: string; type?: string };
+
+/** 用千帆模型列表接口验证 key 是否有效（不消耗生成额度），只回传摘要 */
 async function checkOCRKey(key: string) {
   const started = Date.now();
+  const paddleModel = process.env.QIANFAN_PADDLEOCR_MODEL || "PaddleOCR-VL-1.5";
+  const fallbackModel = process.env.QIANFAN_FALLBACK_OCR_MODEL || "unlimited-ocr-2";
   try {
-    const res = await fetch("https://qianfan.baidubce.com/v2/models?page_size=1", {
+    const res = await fetch("https://qianfan.baidubce.com/v2/models?page_size=200", {
       headers: { Authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(20_000),
     });
     const text = await res.text();
-    let body: unknown = text.slice(0, 300);
+    let rows: ModelRow[] = [];
+    let parsed: { data?: ModelRow[] } | null = null;
     try {
-      body = JSON.parse(text);
+      parsed = JSON.parse(text) as { data?: ModelRow[] };
+      rows = Array.isArray(parsed.data) ? parsed.data : [];
     } catch {
-      /* 保留文本 */
+      /* 非 JSON：保留文本摘要 */
     }
+    const ids = rows.map((r) => String(r.id ?? "").toLowerCase());
+    const has = (name: string) => {
+      const want = name.toLowerCase();
+      return ids.some((id) => id === want || id.includes(want));
+    };
     return {
       status: res.status,
       ok: res.ok,
       ms: Date.now() - started,
-      body,
+      models: rows.length,
+      paddleModel,
+      paddleAvailable: has(paddleModel),
+      fallbackModel,
+      fallbackAvailable: has(fallbackModel),
+      ...(rows.length ? {} : { body: text.slice(0, 200) }),
     };
   } catch (e) {
     return { status: 0, ok: false, ms: Date.now() - started, error: describe(e) };
