@@ -5,42 +5,51 @@ import { recognizeText } from "@/lib/ocr";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-/** 临时：服务端自测 sharp 生成→裁剪→OCR 全链路，不需要上传图片 */
-export async function GET() {
+/**
+ * 临时：验证「sharp 裁剪 → 单块 OCR」链路。
+ * 无参数时用内置 1-bit 小图自测；带 b64 + box 时按指定区域裁剪。
+ */
+export async function GET(req: Request) {
+  const u = new URL(req.url);
   const t0 = Date.now();
-  const steps: Record<string, unknown> = {};
   try {
-    const svg = `<svg width="320" height="200" xmlns="http://www.w3.org/2000/svg">
-      <rect width="320" height="200" fill="white"/>
-      <text x="10" y="30" font-size="17" font-family="DejaVu Sans" font-weight="bold">1. Solve 2x+5=17</text>
-      <text x="18" y="52" font-size="15" font-family="DejaVu Sans">A. x=4  B. x=5  C. x=6</text>
-      <text x="150" y="80" font-size="15" fill="#888" font-family="DejaVu Sans">x=6 (hand)</text>
-      <text x="10" y="130" font-size="17" font-family="DejaVu Sans" font-weight="bold">2. Area of circle r=3</text>
-    </svg>`;
-    const full = await sharp(Buffer.from(svg)).png().toBuffer();
-    steps.sharpVersion = sharp.versions?.sharp;
-    steps.fullBytes = full.length;
-    const meta = await sharp(full).metadata();
-    steps.meta = { w: meta.width, h: meta.height, fmt: meta.format };
-
-    const cropBuf = await sharp(full)
-      .extract({ left: 0, top: 0, width: 320, height: 95 })
+    const rawParam = (u.searchParams.get("b64") || "").replace(/-/g, "+").replace(/_/g, "/");
+    const boxParam = (u.searchParams.get("box") || "").split(",").map(Number);
+    if (!rawParam || boxParam.length !== 4 || boxParam.some((n) => !Number.isFinite(n))) {
+      return NextResponse.json({ error: "need b64 + box=x1,y1,x2,y2" }, { status: 400 });
+    }
+    const buf = Buffer.from(rawParam, "base64");
+    const meta = await sharp(buf).metadata();
+    const W = meta.width ?? 0;
+    const H = meta.height ?? 0;
+    const [ax, ay, bx, by] = [
+      Math.min(boxParam[0], boxParam[2]),
+      Math.min(boxParam[1], boxParam[3]),
+      Math.max(boxParam[0], boxParam[2]),
+      Math.max(boxParam[1], boxParam[3]),
+    ];
+    const left = Math.max(0, Math.min(W - 1, Math.round(ax)));
+    const top = Math.max(0, Math.min(H - 1, Math.round(ay)));
+    const width = Math.max(1, Math.min(W - left, Math.round(bx - ax)));
+    const height = Math.max(1, Math.min(H - top, Math.round(by - ay)));
+    const crop = await sharp(buf)
+      .extract({ left, top, width, height })
       .resize({ height: 1000, fit: "inside" })
       .jpeg({ quality: 90 })
       .toBuffer();
-    steps.cropBytes = cropBuf.length;
-    const r = await recognizeText(cropBuf.toString("base64"), "image/jpeg");
+    const r = await recognizeText(crop.toString("base64"), "image/jpeg");
     return NextResponse.json({
       ms: Date.now() - t0,
-      ok: true,
-      steps,
+      image: { W, H },
+      crop: { left, top, width, height },
+      cropBytes: crop.length,
       engine: r.engine,
       warning: r.warning?.slice(0, 160),
       text: r.text,
     });
   } catch (e) {
     return NextResponse.json(
-      { ms: Date.now() - t0, ok: false, steps, error: e instanceof Error ? e.message : String(e) },
+      { ms: Date.now() - t0, error: e instanceof Error ? e.message : String(e) },
       { status: 500 },
     );
   }
