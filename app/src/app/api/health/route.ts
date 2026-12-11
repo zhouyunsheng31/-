@@ -2,10 +2,19 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-/**
- * 健康检查：始终返回 200 的 JSON，便于线上排查。
- * 数据库连接在请求内部动态加载，避免模块加载阶段抛错导致 500。
- */
+function describe(e: unknown, depth = 0): unknown {
+  if (!e || depth > 3) return null;
+  if (typeof e !== "object") return String(e);
+  const err = e as { message?: string; code?: string; cause?: unknown; errors?: unknown[] };
+  return {
+    message: err.message ?? String(e),
+    code: err.code,
+    cause: describe(err.cause, depth + 1),
+    errors: Array.isArray(err.errors) ? err.errors.map((x) => describe(x, depth + 1)) : undefined,
+  };
+}
+
+/** 健康检查：始终返回 200 的 JSON，方便线上排查连接问题 */
 export async function GET() {
   const url = process.env.DATABASE_URL;
   const info: Record<string, unknown> = {
@@ -33,7 +42,7 @@ export async function GET() {
     info.db = true;
     info.ok = true;
   } catch (e) {
-    info.error = e instanceof Error ? e.message : String(e);
+    info.error = describe(e);
   }
   return NextResponse.json(info);
 }
