@@ -15,16 +15,35 @@
 
 ## 环境变量
 
-Vercel 项目里已配好 `DATABASE_URL`（Supabase 连接池地址）。还差这一项：
+Vercel 项目里已配好 `DATABASE_URL`（Supabase 连接池地址）。已配置：
 
 | 变量 | 说明 |
 | --- | --- |
-| `QIANFAN_API_KEY` | 百度千帆 API Key（`bce-v3/ALTAK-...`）。**旧 key 已在仓库历史中出现过，请先吊销再换新。** |
+| `QIANFAN_API_KEY` | 已按你的要求配置为原有 key（Vercel 加密环境变量，仓库中不含明文）。**该 key 曾出现在对话与提交历史中，仍建议在控制台轮换。** |
 | `QIANFAN_PADDLEOCR_MODEL` | 可选，默认 `PaddleOCR-VL-1.5` |
 | `QIANFAN_FALLBACK_OCR_MODEL` | 可选，默认 `unlimited-ocr-2` |
 
-在 Vercel → 项目 Settings → Environment Variables 添加后，Redeploy 即生效。
+改完在 Vercel → 项目 Settings → Environment Variables 保存后 Redeploy 生效。
 没有 `QIANFAN_API_KEY` 时上传照片仍会保存，只是识别不出题目（整页作为一道题入库）。
+
+### OCR 自检
+
+```bash
+curl "https://baitizhan.vercel.app/api/health?ocr=1"
+```
+
+实测（2026-12-11）：
+```json
+{"ok":true,"db":true,
+ "ocr":{"configured":true,"key":"bce-v3/ALTAK…(75 chars)",
+        "check":{"status":200,"ok":true,"ms":2062,"models":30,
+                 "paddleModel":"PaddleOCR-VL-1.5","paddleAvailable":false,
+                 "fallbackModel":"unlimited-ocr-2","fallbackAvailable":true}}}
+```
+
+含义：key 有效（HTTP 200）；当前账号未开通 `PaddleOCR-VL-1.5`，OCR 会走
+`unlimited-ocr-2` 兜底模型，属预期行为。若想用版面分题（PaddleOCR 的 block bbox），
+需要在千帆控制台开通 PaddleOCR-VL，然后设置 `QIANFAN_PADDLEOCR_MODEL`。
 
 ## 表结构
 
