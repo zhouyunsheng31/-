@@ -7,10 +7,11 @@
 | 位置 | 地址 | 说明 |
 | --- | --- | --- |
 | Vercel（已部署，生产环境） | https://baitizhan.vercel.app | Next.js 原生，`rootDirectory=app` |
-| 数据库 | Supabase `baitizhan-db`（ap-southeast-1） | 表结构已建好：`users / sessions / photos / questions / reviews` |
+| 数据库 | Supabase `baitizhan-db`（ap-southeast-1，项目 ref `yvcqbkingnxwbrspfetv`） | 表结构已建好：`users / sessions / photos / questions / reviews` |
 | 项目 | https://vercel.com/shadow-b686/baitizhan | 团队 `shadow`，项目 ID `prj_eLx5qUgA1p74vpYhgte0q0jIq01I` |
 
-自检：访问 `https://baitizhan.vercel.app/api/health`，返回 `{"ok":true}` 表示数据库连通。
+自检：访问 `https://baitizhan.vercel.app/api/health`，返回 `{"ok":true,"db":true,...}` 表示数据库连通（实测已通过）。
+注意预览域名（`*-shadow-b686.vercel.app`）受 Vercel 部署保护，需要登录才能访问；对外请用上面的生产域名。
 
 ## 环境变量
 
@@ -59,3 +60,16 @@ npx wrangler deploy
 ```
 
 注意：Workers 只能连公网数据库（Supabase 连接池 + `?sslmode=require` 即可）。
+
+## 部署过程中踩过的坑（已修）
+
+1. **`SELF_SIGNED_CERT_IN_CHAIN`**：Supabase 连接池用私有 CA 证书，且 `pg` 会用
+   `pg-connection-string` 解析 `connectionString` 并把结果覆盖到配置上（`sslmode=require`
+   → `ssl: {}`），自定义的 `rejectUnauthorized` 会被丢掉。
+   现在 `src/db/index.ts` 把连接串拆成 host/port/user/password/database 分别传入，
+   ssl 由 `sslmode` 显式决定：`disable` → 不加密，`verify-full/verify-ca` → 完整校验，
+   其他远端地址 → TLS 但跳过证书链校验。
+2. **连接池 host**：Supabase 两个 pooler 域名里只有 `aws-1-ap-southeast-1` 能握手成功，
+   `aws-0-…` 会返回 `tenant/user ... not found`。`DATABASE_URL` 用的是 `aws-1`。
+3. **构建期需要 `DATABASE_URL`**：`src/db/index.ts` 在模块加载时校验环境变量，
+   `next build` 收集路由信息时也会执行，所以构建环境必须提供（CI 里给了占位值）。
