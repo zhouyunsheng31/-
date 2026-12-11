@@ -1,0 +1,364 @@
+@import "tailwindcss";
+
+/* ---------- Material 3 Expressive tokens → Tailwind ---------- */
+@theme inline {
+  --color-primary: var(--md-primary);
+  --color-on-primary: var(--md-on-primary);
+  --color-primary-container: var(--md-primary-container);
+  --color-on-primary-container: var(--md-on-primary-container);
+  --color-primary-fixed-dim: var(--md-primary-fixed-dim);
+  --color-secondary: var(--md-secondary);
+  --color-on-secondary: var(--md-on-secondary);
+  --color-secondary-container: var(--md-secondary-container);
+  --color-on-secondary-container: var(--md-on-secondary-container);
+  --color-tertiary: var(--md-tertiary);
+  --color-on-tertiary: var(--md-on-tertiary);
+  --color-tertiary-container: var(--md-tertiary-container);
+  --color-on-tertiary-container: var(--md-on-tertiary-container);
+  --color-error: var(--md-error);
+  --color-on-error: var(--md-on-error);
+  --color-error-container: var(--md-error-container);
+  --color-on-error-container: var(--md-on-error-container);
+  --color-surface: var(--md-surface);
+  --color-surface-dim: var(--md-surface-dim);
+  --color-surface-bright: var(--md-surface-bright);
+  --color-surface-lowest: var(--md-surface-container-lowest);
+  --color-surface-low: var(--md-surface-container-low);
+  --color-surface-container: var(--md-surface-container);
+  --color-surface-high: var(--md-surface-container-high);
+  --color-surface-highest: var(--md-surface-container-highest);
+  --color-on-surface: var(--md-on-surface);
+  --color-on-surface-variant: var(--md-on-surface-variant);
+  --color-surface-variant: var(--md-surface-variant);
+  --color-outline: var(--md-outline);
+  --color-outline-variant: var(--md-outline-variant);
+  --color-inverse-surface: var(--md-inverse-surface);
+  --color-inverse-on-surface: var(--md-inverse-on-surface);
+  --color-inverse-primary: var(--md-inverse-primary);
+  --font-sans: "Google Sans Flex", "Google Sans", "Outfit", "PingFang SC",
+    "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei", system-ui,
+    sans-serif;
+}
+
+:root {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-soft: cubic-bezier(0.22, 1.25, 0.36, 1);
+  --emphasized: cubic-bezier(0.2, 0, 0, 1);
+}
+
+html {
+  background: var(--md-surface);
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  font-family: var(--font-sans);
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  min-height: 100dvh;
+  transition: background-color 0.4s var(--emphasized), color 0.4s var(--emphasized);
+}
+* {
+  transition-property: background-color, border-color, color, fill, stroke;
+  transition-duration: 0.3s;
+  transition-timing-function: var(--emphasized);
+}
+.no-tr,
+.no-tr * {
+  transition: none;
+}
+
+/* ---------- Buttons: pill → squircle morph on press ---------- */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 3rem;
+  padding: 0 1.5rem;
+  border-radius: 9999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  user-select: none;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    border-radius 0.4s var(--spring),
+    transform 0.4s var(--spring),
+    background-color 0.25s,
+    box-shadow 0.25s,
+    opacity 0.2s;
+}
+.btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 0.2s;
+  z-index: -1;
+}
+.btn:hover::after {
+  opacity: 0.08;
+}
+.btn:active::after {
+  opacity: 0.14;
+}
+.btn:active {
+  border-radius: 1rem;
+  transform: scale(0.96);
+}
+.btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.btn-filled {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+.btn-tonal {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.btn-outlined {
+  border: 2px solid var(--md-outline);
+  color: var(--md-primary);
+}
+.btn-text {
+  color: var(--md-primary);
+  padding: 0 1rem;
+}
+.btn-error {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+.btn-lg {
+  height: 4rem;
+  padding: 0 2rem;
+  font-size: 1.1rem;
+}
+.btn-sm {
+  height: 2.25rem;
+  padding: 0 1rem;
+  font-size: 0.85rem;
+}
+.icon-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 9999px;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+  transition:
+    border-radius 0.4s var(--spring),
+    transform 0.4s var(--spring),
+    background-color 0.2s;
+}
+.icon-btn:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+.icon-btn:active {
+  border-radius: 0.9rem;
+  transform: scale(0.9);
+}
+
+/* ---------- Chips ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2rem;
+  padding: 0 0.85rem;
+  border-radius: 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* ---------- Motion ---------- */
+@keyframes scan {
+  0% {
+    top: -6%;
+  }
+  50% {
+    top: 100%;
+  }
+  100% {
+    top: -6%;
+  }
+}
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.8) translateY(24px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(4deg);
+  }
+}
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes arrow-bob {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(4px, -8px);
+  }
+}
+@keyframes wave {
+  to {
+    transform: translateX(-40px);
+  }
+}
+@keyframes box-in {
+  from {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+.anim-pop {
+  animation: pop-in 0.6s var(--spring) both;
+}
+.anim-fade {
+  animation: fade-in 0.3s var(--emphasized) both;
+}
+.anim-sheet {
+  animation: sheet-up 0.5s var(--spring-soft) both;
+}
+.anim-float {
+  animation: float 5s ease-in-out infinite;
+}
+.anim-spin-slow {
+  animation: spin-slow 24s linear infinite;
+}
+.scanline {
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  height: 14%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--md-primary) 35%, transparent) 70%,
+    var(--md-primary) 98%,
+    transparent 100%
+  );
+  filter: drop-shadow(0 0 10px var(--md-primary));
+  animation: scan 2.6s var(--emphasized) infinite;
+  border-radius: 12px;
+  pointer-events: none;
+}
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--md-surface-container-high) 25%,
+    var(--md-surface-container-highest) 50%,
+    var(--md-surface-container-high) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+.stagger > * {
+  animation: pop-in 0.55s var(--spring) both;
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 0.18s;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 0.24s;
+}
+
+/* heatmap levels — theme tinted "contribution wall" */
+.heat-0 {
+  background: var(--md-surface-container-high);
+}
+.heat-1 {
+  background: color-mix(in srgb, var(--md-primary) 24%, var(--md-surface-container-high));
+}
+.heat-2 {
+  background: color-mix(in srgb, var(--md-primary) 46%, var(--md-surface-container-high));
+}
+.heat-3 {
+  background: color-mix(in srgb, var(--md-primary) 72%, var(--md-surface-container-high));
+  color: var(--md-on-primary);
+}
+.heat-4 {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+::selection {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--md-outline-variant);
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
