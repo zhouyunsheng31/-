@@ -73,7 +73,11 @@ export async function GET(req: Request) {
     host: null,
     db: false,
     error: null,
-    ocr: { configured: Boolean(process.env.QIANFAN_API_KEY), key: maskKey(process.env.QIANFAN_API_KEY) },
+    ocr: {
+      configured: Boolean(process.env.QIANFAN_API_KEY),
+      key: maskKey(process.env.QIANFAN_API_KEY),
+      engine: process.env.QIANFAN_OCR_ENGINE || "auto",
+    },
   };
   if (url) {
     try {
